@@ -1,0 +1,158 @@
+#creating the master table of predictors and orgasm freq
+library(haven)
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(janitor)
+library(gtsummary)
+library(officer)
+library(flextable)
+library(stringr)
+
+data <- read_sas("Z:\\Staff Folders\\Students\\Julia Bond\\Correlates of orgasm\\Data\\foranalysis.sas7bdat")
+
+
+#Oct 23 removed thyroid issues
+
+#organizing predictors into categories for ease
+#sociodemographics: age,  education
+#relationship factors: marital status, partner support, relationship years, partner sex issues
+#partner ED, intercourse frequency
+#reproductive factors: parity, hx SAB, months of trying, hx infertility
+#health conditions/behaviors: anxiety, anxiety med, depression, depression med,
+#stress, endo, diabetes, bladder, PTSD, fibroids, PCOS, alcohol, smoking, abuse
+#sex domains: arousal, lube, interest, pain, satisfaction
+
+
+predictors <- c(
+  "agecat", "educ",
+  "b_married", "lq_sni6_recent2", "lq_sni7_recent2", "rel_years", "sfq_partnerissue",
+  "ed_dysfunction",  "intercourse",
+  
+  "parous", "hxsab", "trypreg1", "monthstry",  
+  
+  "b_anx", "b_anxrx", "b_dep","b_deprx","b_mdiscorecat", "psscat",  "b_endometriosis", "b_diabetes", "bladder", 
+  "b_ptsd", "b_fibroids", "b_pcos",   "alccat", "eversmoke",  "b_marijuana", 
+  "catsleephr", "b_sleepquality", "lq_btq6_ever",   "childsexabuse",
+  
+  "lubefreq", "sfq_arousedlevel", "sfq_lubedif", "sfq_interest", "sfq_painduring", "sfq_sexlifesat"
+)
+
+binary_vars <- c("parous", "b_anx", "b_dep", "b_married", "b_endometriosis", "b_diabetes",
+                 "bladder", "sfq_partnerissue", 
+                 "b_improvechances", "hxsab",
+                 "trypreg1", "b_ptsd", "b_deprx", "b_anxrx", "b_fibroids", "b_pcos",
+                 "b_marijuana", 
+                 "lq_btq6_ever", "childsexabuse", "lubefreq")
+
+
+#recoding some of these variables so they show up in the table
+data$b_married <- factor(data$b_married, levels = c(2,1), labels = c("No", "Yes"))
+data$parous <- factor(data$parous, levels = c(0,1), labels = c("No", "Yes"))
+data$b_anx <- factor(data$b_anx, levels = c(0,1), labels = c("No", "Yes"))
+data$b_dep <- factor(data$b_dep, levels = c(0,1), labels = c("No", "Yes"))
+data$b_endometriosis <- factor(data$b_endometriosis, levels = c(0,1), labels = c("No", "Yes"))
+data$b_diabetes <- factor(data$b_diabetes, levels = c(0,1), labels = c("No", "Yes"))
+data$bladder <- factor(data$bladder, levels = c(0,1), labels = c("No", "Yes"))
+data$sfq_partnerissue <- factor(data$sfq_partnerissue, levels = c(0,1), labels = c("No", "Yes"))
+data$ed_dysfunction <- factor(data$ed_dysfunction, levels = c(1,2,0), labels = c("ED", "Other dysfunction","No"))
+data$rel_years <- factor(data$rel_years, levels = c(1,2,3), labels = c("3 years or less", "4-8 years", "9 or more years"))
+data$intercourse <- factor(data$intercourse, levels = c(1,2,3,4,5), labels = c("Once a month or less", "2-3 times/month", "1/week", "2-3 times/week", "4 or more times/week"))
+data$eversmoke <- factor(data$eversmoke, levels= c(1,0), labels = c( "Ever smoker", "Never smoker"))
+data$hxsab <- factor(data$hxsab, levels= c(0,1), labels = c("No", "Yes"))
+data$trypreg1 <- factor(data$trypreg1, levels= c(0,1), labels = c("No", "Yes"))
+data$b_ptsd <- factor(data$b_ptsd, levels= c(0,1), labels = c("No", "Yes"))
+data$b_deprx <- factor(data$b_deprx, levels= c(0,1), labels = c("No", "Yes"))
+data$b_anxrx <- factor(data$b_anxrx, levels= c(0,1), labels = c("No", "Yes"))
+data$b_mdiscorecat <- factor(data$b_mdiscorecat, levels = c(1,2,3,4), labels = c("<20", "20-24", "25-29", "30+"))
+data$b_thyroid <- factor(data$b_thyroid, levels= c(0,1), labels = c("No", "Yes"))
+data$b_fibroids <- factor(data$b_fibroids, levels= c(0,1), labels = c("No", "Yes"))
+ data$b_pcos <- factor(data$b_pcos, levels= c(0,1), labels = c("No", "Yes"))
+data$b_marijuana <- factor(data$b_marijuana, levels= c(2,1), labels = c("No", "Yes"))
+   data$lq_btq6_ever <- factor(data$lq_btq6_ever, levels= c(0,1), labels = c("No", "Yes"))
+data$childsexabuse <- factor(data$childsexabuse, levels= c(0,1), labels = c("No", "Yes"))
+data$b_sleepquality <- factor(data$b_sleepquality, levels= c(1,2,3,4), labels = c("Very good", "Fairly good", "Fairly bad", "Very bad"))
+data$b_alccat <- factor(data$alccat, levels = c(1,2,3,4), labels = c("None", "1-6 drinks/week", "7-13 drinks/week", "14+ drinks/week"))                      
+ data$b_improvechances <- factor(data$b_improvechances, levels = c(1,2), labels = c("Yes", "No"))   
+data$lq_sni6_recent2 <- factor(data$lq_sni6_recent2, levels = c(1,2,3,4), labels = c("Rarely", "Some of the time", "Most of the time", "All the time"))
+data$lq_sni7_recent2 <- factor(data$lq_sni7_recent2, levels = c(1,2,3,4), labels = c("Rarely", "Some of the time", "Most of the time", "All the time"))
+data$catsleephr <- factor(data$catsleephr, levels = c(1,2,3), labels =c("6 or less", "7-8", "9 or more"))
+data$monthstry <- factor(data$monthstry, level = c(1,2,3), labels =c("3 or less", "4-6", "7 or more"))
+data$educ <- factor(data$educ, level = c(1,2,3,4), labels = c("High school or less", "Some college", "College", "Postgrad"))
+data$lubefreq <- factor(data$lubefreq, level = c(1,2), labels = c("Yes", "No"))
+data$agecat <- factor(data$agecat, levels = c(1,2,3,4,5), labels = c("<25", "25-29", "30-34", "35-39", "40+"))
+data <- data %>%
+  mutate(across(all_of(binary_vars), ~factor(.x, levels = c("Yes", "No"))))
+
+type_list <- rep("categorical", length(binary_vars))
+names(type_list) <- binary_vars
+type_list <- as.list(type_list)
+
+
+# Overall table
+tbl_overall <- data %>%
+  filter(!is.na(sfq_orgasmfreq)) %>%
+  select(all_of(predictors)) %>%
+  tbl_summary(
+    statistic = all_categorical() ~ "{n} ({p}%)",
+    type = type_list,
+    digits = all_categorical() ~ c(0, 1),
+    missing = "ifany"
+  ) %>%
+  modify_header(label = "**Variable**", stat_0 = "**Overall**")
+
+# Stratified table
+tbl_by <- data %>%
+  filter(!is.na(sfq_orgasmfreq)) %>%
+  select(sfq_orgasmfreq, all_of(predictors)) %>%
+  tbl_summary(
+    by = sfq_orgasmfreq,
+    statistic = all_categorical() ~ "{n} ({p}%)",
+    type = type_list,
+    digits = all_categorical() ~ c(0, 1),
+    missing = "ifany"
+  )
+
+# Merge
+final_table <- tbl_merge(
+  tbls = list(tbl_overall, tbl_by),
+  tab_spanner = c("**Overall**", "**By Orgasm Frequency**")
+)
+
+print(final_table)
+
+final_table  %>%
+  as_flex_table() %>%
+  flextable::save_as_docx(path="Z:\\Staff Folders\\Students\\Julia Bond\\Correlates of orgasm\\orgasmpredictors2.docx")
+
+#now creating the percent differences
+pct_diff_table <- tbl_by$table_body %>%
+  filter(row_type == "level") %>%
+  rowwise() %>%
+  mutate(
+    # Extract the percent inside parentheses
+    pct_low  = as.numeric(str_extract(stat_1, "(?<=\\().+?(?=%\\))")),
+    pct_high = as.numeric(str_extract(stat_5, "(?<=\\().+?(?=%\\))")),
+    # Calculate percent difference
+    pct_diff_val = pct_high - pct_low,
+    # Combine percent difference and CI into one string
+    pct_diff_with_ci = paste0(
+      round(pct_diff_val, 1), "% (",
+      round(pct_diff_val - 5, 1), "% to ",
+      round(pct_diff_val + 5, 1), "%)"
+    )
+  ) %>%
+  ungroup() %>%
+  select(variable, label, pct_diff_with_ci)
+
+# Create a flextable from your percent difference table
+ft <- flextable(pct_diff_table) %>%
+  autofit()  # automatically adjust column widths
+
+print(ft)
+
+# Save to Word document
+read_docx() %>%
+  body_add_flextable(ft) %>%
+  print(target = "Z:\\Staff Folders\\Students\\Julia Bond\\Correlates of orgasm\\percentdiffs.docx")
+
